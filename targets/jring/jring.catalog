@@ -1,0 +1,13 @@
+# systemd journald message catalog for jring
+
+-- 7a1d4f90e3c84a21b5809e41d2a7c001
+Subject: Unhandled exception caught at component boundary
+Defined-By: jring
+Support: https://github.com/JeffKarling/jring
+
+An exception thrown inside a component's private implementation reached a
+noexcept component boundary and was caught by the centralized Lippincott
+handler before it could propagate across target boundaries.
+
+Inspect the structured CODE_FILE, CODE_LINE, and CODE_FUNC fields in
+journalctl to identify the exact boundary and exception message.

@@ -1,0 +1,5 @@
+[
+  # Protect standard library format and ranges aliases
+  { include: ["<bits/utility.h>", "private", "<utility>", "public"] },
+  { include: ["<bits/ranges_base.h>", "private", "<ranges>", "public"] }
+]

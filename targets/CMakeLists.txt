@@ -1,0 +1,7 @@
+file(GLOB COMPONENT_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*")
+list(SORT COMPONENT_DIRS)
+foreach(DIR ${COMPONENT_DIRS})
+    if(IS_DIRECTORY "${DIR}" AND EXISTS "${DIR}/CMakeLists.txt")
+        add_subdirectory("${DIR}")
+    endif()
+endforeach()

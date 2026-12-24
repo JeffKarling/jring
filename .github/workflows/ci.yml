@@ -1,0 +1,299 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  changes:
+    name: Detect Code Changes
+    runs-on: ubuntu-24.04
+    outputs:
+      code_changed: ${{ steps.filter.outputs.code_changed }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check changed files
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "code_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+            HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE_SHA="${{ github.event.before }}"
+            HEAD_SHA="${{ github.sha }}"
+          fi
+
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "code_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CHANGED_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          if [ -z "$CHANGED_FILES" ]; then
+            echo "code_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          NON_DOC_FILES=$(echo "$CHANGED_FILES" | grep -vE '^(documentation/|\.github/workflows/sync-next\.yml$)|\.md$' || true)
+          if [ -n "$NON_DOC_FILES" ]; then
+            echo "code_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  static-analysis:
+    name: Static Analysis and Quality Gates
+    needs: changes
+    if: needs.changes.outputs.code_changed == 'true'
+    runs-on: ubuntu-24.04
+    container:
+      image: fedora:latest
+    steps:
+      - name: Install Fedora toolchain and dependencies
+        run: |
+          dnf install -y \
+            gcc-c++ clang clang-tools-extra cmake ninja-build ccache \
+            pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel \
+            iwyu cppcheck graphviz git uv
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure ccache
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
+        with:
+          key: static-analysis
+
+      - name: Verify CMake formatting with gersemi
+        run: |
+          uv python install 3.14
+          uvx --python 3.14 gersemi --check --diff CMakeLists.txt cmake/ targets/
+
+      - name: Verify mandatory angle bracket includes
+        run: |
+          if grep -rn '#include "' targets/; then
+            echo "Error: quoted #include directives found under targets/. Use angle brackets <...> only."
+            exit 1
+          fi
+
+      - name: Run Clang-Tidy static analysis
+        run: |
+          cmake --preset Clang_Tidy
+          cmake --build --preset Clang_Tidy
+
+      - name: Run GCC strict warnings and Cppcheck gate
+        run: |
+          cmake --preset GNU_Custom_Debug -DENABLE_WARNING_AS_ERROR=ON -DENABLE_CPPCHECK=ON
+          cmake --build --preset GNU_Custom_Debug
+
+      - name: Run Clang strict warnings and Include-What-You-Use gate
+        run: |
+          cmake --preset Clang_Custom_Debug -DENABLE_WARNING_AS_ERROR=ON -DENABLE_IWYU=ON
+          cmake --build --preset Clang_Custom_Debug
+
+  gnu-matrix:
+    name: ${{ matrix.workflow }}
+    needs: changes
+    if: needs.changes.outputs.code_changed == 'true'
+    runs-on: ubuntu-24.04
+    container:
+      image: fedora:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow:
+          - GNU_Default_Debug_Verify
+          - GNU_Default_Release_Verify
+          - GNU_Custom_Debug_Verify
+          - GNU_Custom_Debug_Deep_Verify
+          - GNU_Custom_Release_Verify
+          - GNU_UBSan_Verify
+          - GNU_ASan_Verify
+    steps:
+      - name: Install Fedora GCC toolchain and dependencies
+        run: |
+          dnf install -y \
+            gcc-c++ libasan libubsan cmake ninja-build ccache \
+            pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel git
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure ccache
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
+        with:
+          key: ${{ matrix.workflow }}
+
+      - name: Execute CMake workflow preset
+        run: cmake --workflow --preset ${{ matrix.workflow }}
+
+  clang-matrix:
+    name: ${{ matrix.workflow }}
+    needs: changes
+    if: needs.changes.outputs.code_changed == 'true'
+    runs-on: ubuntu-24.04
+    container:
+      image: fedora:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow:
+          - Clang_Default_Debug_Verify
+          - Clang_Default_Release_Verify
+          - Clang_Custom_Debug_Verify
+          - Clang_Custom_Debug_Deep_Verify
+          - Clang_Custom_Release_Verify
+          - Clang_UBSan_Verify
+          - Clang_TSan_Verify
+          - Clang_ASan_Verify
+          - Clang_LSan_Verify
+    steps:
+      - name: Install Fedora Clang toolchain and dependencies
+        run: |
+          dnf install -y \
+            clang compiler-rt gcc-c++ cmake ninja-build ccache \
+            pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel git
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure ccache
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
+        with:
+          key: ${{ matrix.workflow }}
+
+      - name: Execute CMake workflow preset
+        run: cmake --workflow --preset ${{ matrix.workflow }}
+
+  extra-presets-and-artifacts:
+    name: RelWithDebInfo, MSan, and Packaging Artifacts
+    needs: changes
+    if: needs.changes.outputs.code_changed == 'true'
+    runs-on: ubuntu-24.04
+    container:
+      image: fedora:latest
+    steps:
+      - name: Install Fedora toolchain and packaging tools
+        run: |
+          dnf install -y \
+            gcc-c++ clang compiler-rt cmake ninja-build ccache \
+            pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel \
+            graphviz rpm-build binutils git
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure ccache
+        uses: hendrikmuhs/ccache-action@d13549f86cd58e3d99fb3f66158fef93990948af # v1.2.28
+        with:
+          key: extra-presets
+
+      - name: Verify RelWithDebInfo and MSan build presets
+        run: |
+          for preset in GNU_Default_RelWithDebInfo GNU_Custom_RelWithDebInfo Clang_Default_RelWithDebInfo Clang_Custom_RelWithDebInfo Clang_MSan; do
+            cmake --preset "$preset"
+            cmake --build --preset "$preset"
+          done
+
+      - name: Run jringBENCH under Custom Release
+        run: |
+          cmake --preset GNU_Custom_Release
+          cmake --build --preset GNU_Custom_Release --target jringBENCH_run
+
+      - name: Verify install layout, symbols, CPack packages, and external consumer
+        run: |
+          cmake --preset GNU_Default_Release
+          cmake --build --preset GNU_Default_Release
+          rm -rf build/GNU_Default_Release/staging /tmp/jring_consumer_test
+          cmake --install build/GNU_Default_Release --prefix build/GNU_Default_Release/staging
+
+          nm -D --defined-only build/GNU_Default_Release/staging/lib64/libjring.so.1.0.0 | grep -q 'catalog_exception'
+          if nm -D --defined-only build/GNU_Default_Release/staging/lib64/libjring.so.1.0.0 | grep -q 'send_to_journald'; then
+            echo "Error: internal symbol send_to_journald is exported."
+            exit 1
+          fi
+
+          cpack --preset GNU_Default_Release_Package
+
+          TGZ_FILE=$(ls build/GNU_Default_Release/packages/*.tar.gz)
+          RPM_FILE=$(ls build/GNU_Default_Release/packages/*.rpm)
+
+          TGZ_LIST=$(tar -tzf "$TGZ_FILE")
+          echo "$TGZ_LIST"
+          echo "$TGZ_LIST" | grep -q 'include/jring/jring\.hpp$'
+          echo "$TGZ_LIST" | grep -q 'libjring\.so$'
+          echo "$TGZ_LIST" | grep -q 'libjring\.so\.1$'
+          echo "$TGZ_LIST" | grep -q 'libjring\.so\.1\.0\.0$'
+          echo "$TGZ_LIST" | grep -q 'cmake/jring/jringConfig\.cmake$'
+          echo "$TGZ_LIST" | grep -q 'cmake/jring/jringConfigVersion\.cmake$'
+          echo "$TGZ_LIST" | grep -q 'cmake/jring/jringTargets\.cmake$'
+          echo "$TGZ_LIST" | grep -q 'pkgconfig/jring\.pc$'
+          echo "$TGZ_LIST" | grep -q 'lib/systemd/catalog/jring\.catalog$'
+          echo "$TGZ_LIST" | grep -q 'LICENSE$'
+
+          RPM_LIST=$(rpm -qlp "$RPM_FILE")
+          echo "$RPM_LIST"
+          echo "$RPM_LIST" | grep -q '/usr/include/jring/jring\.hpp$'
+          echo "$RPM_LIST" | grep -q 'libjring\.so$'
+          echo "$RPM_LIST" | grep -q 'libjring\.so\.1$'
+          echo "$RPM_LIST" | grep -q 'libjring\.so\.1\.0\.0$'
+          echo "$RPM_LIST" | grep -q 'cmake/jring/jringConfig\.cmake$'
+          echo "$RPM_LIST" | grep -q 'pkgconfig/jring\.pc$'
+          echo "$RPM_LIST" | grep -q '/usr/lib/systemd/catalog/jring\.catalog$'
+          echo "$RPM_LIST" | grep -q '/usr/share/doc/jring/LICENSE$'
+
+          mkdir -p /tmp/jring_consumer_test
+          cat > /tmp/jring_consumer_test/CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 4.3)
+          project(jring_consumer LANGUAGES CXX)
+          find_package(jring CONFIG REQUIRED)
+          add_executable(consumer main.cpp)
+          target_link_libraries(consumer PRIVATE jring::jring)
+          EOF
+          cat > /tmp/jring_consumer_test/main.cpp <<'EOF'
+          #include <jring/jring.hpp>
+          #include <chrono>
+          namespace {
+          constexpr jring::catalog_entry k_entry{
+              .message_id = "0123456789abcdef0123456789abcdef",
+              .summary = "Consumer smoke failure"
+          };
+          bool caught = false;
+          void on_record(void*, const jring::emitted_record& rec) noexcept {
+              if (rec.entry != nullptr && rec.entry->message_id == k_entry.message_id) {
+                  caught = true;
+              }
+          }
+          }
+          int main() {
+              jring::set_record_sink({&on_record, nullptr});
+              jring::log(jring::severity::info, jring::message{"consumer smoke"});
+              try {
+                  throw jring::catalog_exception(k_entry, "cross-dso test");
+              } catch (...) {
+                  if (jring::catch_boundary_exception(jring::k_catalog.k_unhandled_boundary_exception)) {
+                      return 1;
+                  }
+              }
+              if (!jring::flush(std::chrono::milliseconds{5000})) {
+                  return 2;
+              }
+              jring::reset_record_sink();
+              return caught ? 0 : 3;
+          }
+          EOF
+          cmake -S /tmp/jring_consumer_test -B /tmp/jring_consumer_test/build -G Ninja -DCMAKE_PREFIX_PATH="$PWD/build/GNU_Default_Release/staging"
+          cmake --build /tmp/jring_consumer_test/build
+          LD_LIBRARY_PATH="$PWD/build/GNU_Default_Release/staging/lib64" /tmp/jring_consumer_test/build/consumer
