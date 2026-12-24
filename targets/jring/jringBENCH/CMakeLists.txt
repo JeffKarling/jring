@@ -9,9 +9,11 @@ include(${CMAKE_BINARY_DIR}/target_compile_options.cmake)
 target_compile_options(
     ${DIR_NAME}
     PRIVATE
-        $<$<CXX_COMPILER_ID:Clang>:-Wno-global-constructors -Wno-exit-time-destructors>
+        $<$<CXX_COMPILER_ID:Clang>:-Wno-global-constructors
+        -Wno-exit-time-destructors>
         # Fedora's system libbenchmark.so is built without _GLIBCXX_DEBUG.
-        $<$<CONFIG:GNU_Debug_Deep>:-U_GLIBCXX_DEBUG -U_GLIBCXX_DEBUG_PEDANTIC>
+        $<$<CONFIG:GNU_Debug_Deep>:-U_GLIBCXX_DEBUG
+        -U_GLIBCXX_DEBUG_PEDANTIC>
 )
 
 target_link_libraries(${DIR_NAME} PRIVATE ${PROJECT_NAME}::${COMPONENT_NAME} benchmark::benchmark)
