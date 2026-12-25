@@ -30,6 +30,7 @@
 # CMake build outputs and caches
 /build/
 /[Bb]uild/
+/site/
 CMakeFiles/
 CMakeCache.txt
 CMakePresets.json.user

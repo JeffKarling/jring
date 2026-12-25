@@ -1,6 +1,7 @@
 # jring
 
 [![CI](https://github.com/JeffKarling/jring/actions/workflows/ci.yml/badge.svg)](https://github.com/JeffKarling/jring/actions/workflows/ci.yml)
+[![Documentation](https://github.com/JeffKarling/jring/actions/workflows/docs.yml/badge.svg)](https://github.com/JeffKarling/jring/actions/workflows/docs.yml)
 [![CodeQL](https://github.com/JeffKarling/jring/actions/workflows/codeql.yml/badge.svg)](https://github.com/JeffKarling/jring/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/JeffKarling/jring/badge)](https://securityscorecards.dev/viewer/?uri=github.com/JeffKarling/jring)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
@@ -30,8 +31,11 @@ cmake --preset GNU_Default_Release
 cmake --build --preset GNU_Default_Release
 ctest --preset GNU_Default_Release_Test
 sudo cmake --install build/GNU_Default_Release --prefix /usr/local
+printf '/usr/local/lib64\n/usr/local/lib\n' | sudo tee /etc/ld.so.conf.d/jring.conf >/dev/null
 sudo ldconfig
 ```
+
+Writing `/etc/ld.so.conf.d/jring.conf` ensures `ldconfig` indexes `/usr/local/lib64` on distributions such as Fedora that do not search `/usr/local` by default.
 
 Use `Clang_Default_Release` or `GNU_Custom_Release` for Clang or hardware tuned builds. Debug builds attach the `_debug` postfix so both `libjring.so` and `libjring_debug.so` can coexist in the same prefix, with `jring.pc` generated to match the active configuration.
 
@@ -59,6 +63,9 @@ The install tree contains `<jring/jring.hpp>`, `libjring.so` with `SONAME libjri
 
 ## Documentation
 
+Visit the [documentation site](https://jeffkarling.github.io/jring/) or browse the files directly.
+
+- [Overview](documentation/index.md)
 - [Developer guide](documentation/developer_guide.md)
 - [Performance and architecture comparison](documentation/performance_comparison.md)
 - [Security policy](SECURITY.md)
