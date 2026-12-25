@@ -52,7 +52,7 @@ jobs:
             exit 0
           fi
 
-          NON_DOC_FILES=$(echo "$CHANGED_FILES" | grep -vE '^(documentation/|\.github/workflows/sync-next\.yml$)|\.md$' || true)
+          NON_DOC_FILES=$(echo "$CHANGED_FILES" | grep -vE '^(documentation/|zensical\.toml$|\.github/workflows/(docs|sync-next)\.yml$)|\.md$' || true)
           if [ -n "$NON_DOC_FILES" ]; then
             echo "code_changed=true" >> "$GITHUB_OUTPUT"
           else

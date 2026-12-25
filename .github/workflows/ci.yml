@@ -46,7 +46,7 @@ jobs:
             exit 0
           fi
 
-          NON_DOC_FILES=$(echo "$CHANGED_FILES" | grep -vE '^(documentation/|\.github/workflows/sync-next\.yml$)|\.md$' || true)
+          NON_DOC_FILES=$(echo "$CHANGED_FILES" | grep -vE '^(documentation/|zensical\.toml$|\.github/workflows/(docs|sync-next)\.yml$)|\.md$' || true)
           if [ -n "$NON_DOC_FILES" ]; then
             echo "code_changed=true" >> "$GITHUB_OUTPUT"
           else
@@ -63,10 +63,19 @@ jobs:
     steps:
       - name: Install Fedora toolchain and dependencies
         run: |
-          dnf install -y \
-            gcc-c++ clang clang-tools-extra cmake ninja-build ccache \
-            pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel \
-            iwyu cppcheck graphviz git uv
+          for attempt in 1 2 3; do
+            if dnf install -y \
+              gcc-c++ clang clang-tools-extra cmake ninja-build ccache \
+              pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel \
+              iwyu cppcheck graphviz git uv; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            dnf clean metadata || true
+            sleep 10
+          done
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -124,9 +133,18 @@ jobs:
     steps:
       - name: Install Fedora GCC toolchain and dependencies
         run: |
-          dnf install -y \
-            gcc-c++ libasan libubsan cmake ninja-build ccache \
-            pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel git
+          for attempt in 1 2 3; do
+            if dnf install -y \
+              gcc-c++ libasan libubsan cmake ninja-build ccache \
+              pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel git; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            dnf clean metadata || true
+            sleep 10
+          done
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -162,9 +180,18 @@ jobs:
     steps:
       - name: Install Fedora Clang toolchain and dependencies
         run: |
-          dnf install -y \
-            clang compiler-rt gcc-c++ cmake ninja-build ccache \
-            pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel git
+          for attempt in 1 2 3; do
+            if dnf install -y \
+              clang compiler-rt gcc-c++ cmake ninja-build ccache \
+              pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel git; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            dnf clean metadata || true
+            sleep 10
+          done
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -187,10 +214,19 @@ jobs:
     steps:
       - name: Install Fedora toolchain and packaging tools
         run: |
-          dnf install -y \
-            gcc-c++ clang compiler-rt cmake ninja-build ccache \
-            pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel \
-            graphviz rpm-build binutils git
+          for attempt in 1 2 3; do
+            if dnf install -y \
+              gcc-c++ clang compiler-rt cmake ninja-build ccache \
+              pkgconf-pkg-config systemd-devel gtest-devel google-benchmark-devel \
+              graphviz rpm-build binutils git; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            dnf clean metadata || true
+            sleep 10
+          done
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
