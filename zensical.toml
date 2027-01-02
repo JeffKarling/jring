@@ -8,6 +8,7 @@ repo_url = "https://github.com/JeffKarling/jring"
 nav = [
     { "General" = [
         { "Overview" = "index.md" },
+        { "Understanding journald" = "journald.md" },
         { "Developer guide" = "developer_guide.md" },
         { "Performance comparison" = "performance_comparison.md" },
     ]},

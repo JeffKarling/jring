@@ -1,6 +1,6 @@
 # Performance and architecture comparison
 
-In the C++ logging landscape, libraries fall into four generations based on how much work the calling thread performs before returning. `jring` belongs to the third generation of deferred binary ring loggers.
+In the C++ logging landscape, libraries fall into four generations based on how much work the calling thread performs before returning. `jring` belongs to the third generation of deferred binary ring loggers. For an architectural overview of why `jring` separates producers from consumers around [sd_journal_sendv](https://www.freedesktop.org/software/systemd/man/latest/sd_journal_print.html) and [sd_journal_stream_fd](https://www.freedesktop.org/software/systemd/man/latest/sd_journal_stream_fd.html), see [Understanding journald](journald.md).
 
 ## Latency comparison across generations
 
