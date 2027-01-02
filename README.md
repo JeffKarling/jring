@@ -66,6 +66,7 @@ The install tree contains `<jring/jring.hpp>`, `libjring.so` with `SONAME libjri
 Visit the [documentation site](https://jeffkarling.github.io/jring/) or browse the files directly.
 
 - [Overview](documentation/index.md)
+- [Understanding journald](documentation/journald.md)
 - [Developer guide](documentation/developer_guide.md)
 - [Performance and architecture comparison](documentation/performance_comparison.md)
 - [Security policy](SECURITY.md)

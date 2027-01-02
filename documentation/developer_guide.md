@@ -28,7 +28,7 @@ Attributes passed to `jring::log` are order independent. Every call must include
 
 ## Structured journald fields
 
-The background consumer thread named `jring-consumer` runs under `SCHED_BATCH` and formats records using stack buffers before calling `sd_journal_sendv`.
+The background consumer thread named `jring-consumer` runs under `SCHED_BATCH` and formats records using stack buffers before calling [sd_journal_sendv](https://www.freedesktop.org/software/systemd/man/latest/sd_journal_print.html). Standard field names follow [systemd.journal-fields](https://www.freedesktop.org/software/systemd/man/latest/systemd.journal-fields.html).
 
 - `MESSAGE` holds the raw text for regular logs, or `binary diagnostic event` when only a binary payload is supplied. For catalog records it holds the catalog summary, followed by the exception label and detail inside parentheses when present.
 - `PRIORITY` carries the RFC 5424 severity digit from `0` for emergency through `7` for debug.
@@ -42,7 +42,7 @@ The background consumer thread named `jring-consumer` runs under `SCHED_BATCH` a
 
 ## Boundary exception handling and catalogs
 
-Define a `catalog_entry` with a 32 character lowercase hexadecimal `message_id` and a non empty `summary`. Pair it with a matching entry in your target's `.catalog` file.
+Define a `catalog_entry` with a 32 character lowercase hexadecimal `message_id` and a non empty `summary`. Pair it with a matching entry in your target's `.catalog` file following the [systemd message catalog](https://systemd.io/CATALOGS/) format.
 
 ```cpp
 namespace my_lib {
